@@ -20,14 +20,16 @@ jobs:
         id: metadata
         # Pinned to a commit SHA instead of a tag to prevent a moved or hijacked tag from
         # running unreviewed code in a job that can approve and merge pull requests.
-        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: '${{ secrets.GITHUB_TOKEN }}'
 
       # Auto-merge only when every updated dependency is a semver patch or minor bump.
       # Security updates also need their manifest in /, /packages/sdks/javascript or
       # /packages/sdks/python; elsewhere they wait for a human. Majors, missing or
-      # unknown update types always wait for a human. Merge still waits for required checks.
+      # unknown update types always wait for a human. github-actions PRs always wait
+      # for a human because fetch-metadata reports that ecosystem as github_actions.
+      # Merge still waits for required checks.
       - name: Evaluate auto-merge eligibility
         id: eligibility
         env:
@@ -35,10 +37,13 @@ jobs:
           DEPENDENCY_GROUP: ${{ steps.metadata.outputs.dependency-group }}
           GHSA_ID: ${{ steps.metadata.outputs.ghsa-id }}
           DIRECTORY: ${{ steps.metadata.outputs.directory }}
+          PACKAGE_ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
         run: |
           set -euo pipefail
           eligible=false
-          if [ -n "${DEPENDENCIES_JSON}" ] && [ "${DEPENDENCIES_JSON}" != "[]" ]; then
+          if [ "${PACKAGE_ECOSYSTEM}" = "github_actions" ]; then
+            :
+          elif [ -n "${DEPENDENCIES_JSON}" ] && [ "${DEPENDENCIES_JSON}" != "[]" ]; then
             if jq -e '
               all(.[];
                 .updateType == "version-update:semver-patch"
